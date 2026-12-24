@@ -26,13 +26,20 @@ export function parseCsv(text) {
 }
 
 export function buildMessages(rows, { channel = 'whatsapp_cloud', template, lang }) {
-  return rows.filter((r) => r.to).map((r) => {
+  const unique = new Map();
+  for (const r of rows.filter((row) => row.to)) {
     const params = Object.keys(r).filter((k) => /^param\d+$/.test(k)).sort((a, b) => Number(a.slice(5)) - Number(b.slice(5))).map((k) => r[k]);
-    return {
+    const message = {
       channel, to: r.to, content_type: 'template',
       template: { name: template, language: lang, ...(params.length ? { body_params: params } : {}) },
     };
-  });
+    const previous = unique.get(r.to);
+    if (previous && JSON.stringify(previous) !== JSON.stringify(message)) {
+      throw new UsageError('Un destinatario tiene parámetros diferentes. Revisa el CSV antes de enviar.');
+    }
+    unique.set(r.to, message);
+  }
+  return [...unique.values()];
 }
 
 if (isMain(import.meta.url)) {
